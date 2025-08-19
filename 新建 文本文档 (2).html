@@ -1,0 +1,1770 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实验室设备预定系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <!-- 引入SheetJS库用于Excel导出 -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        secondary: '#36CFC9',
+                        success: '#52C41A',
+                        warning: '#FAAD14',
+                        danger: '#FF4D4F',
+                        neutral: {
+                            100: '#F5F5F5',
+                            200: '#E5E5E5',
+                            300: '#D4D4D4',
+                            400: '#A3A3A3',
+                            500: '#737373',
+                            600: '#525252',
+                            700: '#404040',
+                            800: '#262626',
+                            900: '#171717',
+                        }
+                    },
+                    fontFamily: {
+                        inter: ['Inter', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'card': '0 4px 20px rgba(0, 0, 0, 0.08)',
+                        'card-hover': '0 8px 30px rgba(0, 0, 0, 0.12)',
+                    }
+                },
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .scrollbar-hide {
+                -ms-overflow-style: none;
+                scrollbar-width: none;
+            }
+            .scrollbar-hide::-webkit-scrollbar {
+                display: none;
+            }
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .transition-custom {
+                transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            }
+        }
+    </style>
+</head>
+<body class="font-inter bg-neutral-100 text-neutral-800 min-h-screen flex flex-col">
+    <!-- 导航栏 -->
+    <header id="navbar" class="fixed w-full bg-white/90 backdrop-blur-sm shadow-sm z-50 transition-custom">
+        <div class="container mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-flask text-primary text-2xl"></i>
+                <h1 class="text-xl font-bold text-primary">实验室设备预定系统</h1>
+            </div>
+            
+            <nav class="hidden md:flex items-center space-x-8">
+                <a href="#dashboard" class="nav-link font-medium hover:text-primary transition-custom">仪表盘</a>
+                <a href="#laboratories" class="nav-link font-medium hover:text-primary transition-custom">实验室</a>
+                <a href="#my-bookings" class="nav-link font-medium hover:text-primary transition-custom">我的预定</a>
+                <a href="#history" class="nav-link font-medium hover:text-primary transition-custom">使用记录</a>
+            </nav>
+            
+            <div class="flex items-center space-x-4">
+                <div id="user-menu" class="hidden items-center space-x-3 cursor-pointer group">
+                    <img src="https://picsum.photos/id/64/40/40" alt="用户头像" class="w-8 h-8 rounded-full object-cover border-2 border-primary/20">
+                    <span id="username-display" class="font-medium hidden md:inline-block">用户名</span>
+                    <i class="fa fa-chevron-down text-xs text-neutral-500 group-hover:text-primary transition-custom"></i>
+                    
+                    <!-- 用户下拉菜单 -->
+                    <div id="user-dropdown" class="absolute right-4 mt-2 w-48 bg-white rounded-lg shadow-card py-2 hidden group-hover:block transition-custom z-50">
+                        <a href="#profile" class="block px-4 py-2 text-sm hover:bg-primary/5 hover:text-primary transition-custom">
+                            <i class="fa fa-user mr-2"></i>个人资料
+                        </a>
+                        <a href="#settings" class="block px-4 py-2 text-sm hover:bg-primary/5 hover:text-primary transition-custom">
+                            <i class="fa fa-cog mr-2"></i>设置
+                        </a>
+                        <div class="border-t border-neutral-200 my-1"></div>
+                        <a href="#" id="logout-btn" class="block px-4 py-2 text-sm text-danger hover:bg-danger/5 transition-custom">
+                            <i class="fa fa-sign-out mr-2"></i>退出登录
+                        </a>
+                    </div>
+                </div>
+                
+                <button id="login-btn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-custom hidden">
+                    <i class="fa fa-sign-in mr-1"></i>登录
+                </button>
+                
+                <button id="mobile-menu-btn" class="md:hidden text-neutral-700 hover:text-primary transition-custom">
+                    <i class="fa fa-bars text-xl"></i>
+                </button>
+            </div>
+        </div>
+        
+        <!-- 移动端菜单 -->
+        <div id="mobile-menu" class="md:hidden bg-white border-t border-neutral-200 hidden">
+            <div class="container mx-auto px-4 py-3 flex flex-col space-y-3">
+                <a href="#dashboard" class="py-2 px-3 hover:bg-primary/5 rounded-lg transition-custom">仪表盘</a>
+                <a href="#laboratories" class="py-2 px-3 hover:bg-primary/5 rounded-lg transition-custom">实验室</a>
+                <a href="#my-bookings" class="py-2 px-3 hover:bg-primary/5 rounded-lg transition-custom">我的预定</a>
+                <a href="#history" class="py-2 px-3 hover:bg-primary/5 rounded-lg transition-custom">使用记录</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="flex-grow pt-16">
+        <!-- 登录模态框 -->
+        <div id="login-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+            <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6 transform transition-all scale-95 opacity-0" id="login-modal-content">
+                <div class="text-center mb-6">
+                    <i class="fa fa-flask text-primary text-4xl mb-3"></i>
+                    <h2 class="text-2xl font-bold text-neutral-800">用户登录</h2>
+                    <p class="text-neutral-500 mt-1">请输入您的账号信息</p>
+                </div>
+                
+                <form id="login-form" class="space-y-4">
+                    <div>
+                        <label for="login-email" class="block text-sm font-medium text-neutral-700 mb-1">邮箱</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
+                                <i class="fa fa-envelope"></i>
+                            </span>
+                            <input type="email" id="login-email" class="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-custom" placeholder="请输入邮箱" required>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label for="login-password" class="block text-sm font-medium text-neutral-700 mb-1">密码</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
+                                <i class="fa fa-lock"></i>
+                            </span>
+                            <input type="password" id="login-password" class="w-full pl-10 pr-10 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-custom" placeholder="请输入密码" required>
+                            <button type="button" id="toggle-password" class="absolute inset-y-0 right-0 flex items-center pr-3 text-neutral-500 hover:text-primary transition-custom">
+                                <i class="fa fa-eye-slash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center justify-between">
+                        <label class="flex items-center">
+                            <input type="checkbox" class="form-checkbox text-primary h-4 w-4 rounded border-neutral-300 focus:ring-primary/50">
+                            <span class="ml-2 text-sm text-neutral-600">记住我</span>
+                        </label>
+                        <a href="#" class="text-sm text-primary hover:text-primary/80 transition-custom">忘记密码?</a>
+                    </div>
+                    
+                    <button type="submit" class="w-full bg-primary text-white py-3 rounded-lg font-medium hover:bg-primary/90 transition-custom flex items-center justify-center">
+                        <i class="fa fa-sign-in mr-2"></i>登录
+                    </button>
+                </form>
+                
+                <div class="mt-5 text-center">
+                    <p class="text-sm text-neutral-600">
+                        还没有账号? <a href="#" class="text-primary font-medium hover:underline">联系管理员注册</a>
+                    </p>
+                </div>
+                
+                <button id="close-login-modal" class="absolute top-4 right-4 text-neutral-500 hover:text-neutral-800 transition-custom">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+        </div>
+        
+        <!-- 通知提示 -->
+        <div id="notification" class="fixed top-20 right-4 max-w-sm w-full bg-white shadow-lg rounded-lg p-4 transform translate-x-full transition-all duration-300 z-50 flex items-start">
+            <div id="notification-icon" class="mr-3 text-xl mt-0.5">
+                <i class="fa fa-check-circle text-success"></i>
+            </div>
+            <div class="flex-grow">
+                <h3 id="notification-title" class="font-semibold text-neutral-800">操作成功</h3>
+                <p id="notification-message" class="text-sm text-neutral-600 mt-1">您的操作已成功完成</p>
+            </div>
+            <button id="close-notification" class="ml-2 text-neutral-400 hover:text-neutral-600 transition-custom">
+                <i class="fa fa-times"></i>
+            </button>
+        </div>
+        
+        <!-- 仪表盘 -->
+        <section id="dashboard" class="py-10 px-4">
+            <div class="container mx-auto">
+                <div class="mb-8">
+                    <h2 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold text-neutral-800">仪表盘</h2>
+                    <p class="text-neutral-500 mt-1">查看实验室设备使用情况和您的预定</p>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                    <!-- 总设备数 -->
+                    <div class="bg-white rounded-xl shadow-card p-6 hover:shadow-card-hover transition-custom transform hover:-translate-y-1">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-neutral-500 text-sm">总设备数</p>
+                                <h3 class="text-3xl font-bold mt-2 text-neutral-800">24</h3>
+                            </div>
+                            <div class="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                                <i class="fa fa-microchip text-xl"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center text-sm">
+                            <span class="text-success flex items-center">
+                                <i class="fa fa-check-circle mr-1"></i> 全部可用
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <!-- 可靠性实验室设备 -->
+                    <div class="bg-white rounded-xl shadow-card p-6 hover:shadow-card-hover transition-custom transform hover:-translate-y-1">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-neutral-500 text-sm">可靠性实验室</p>
+                                <h3 class="text-3xl font-bold mt-2 text-neutral-800">19</h3>
+                            </div>
+                            <div class="w-12 h-12 rounded-full bg-secondary/10 flex items-center justify-center text-secondary">
+                                <i class="fa fa-cogs text-xl"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center text-sm">
+                            <span id="reliability-available" class="text-success flex items-center">
+                                <i class="fa fa-check-circle mr-1"></i> 19 台可用
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <!-- 环境实验室设备 -->
+                    <div class="bg-white rounded-xl shadow-card p-6 hover:shadow-card-hover transition-custom transform hover:-translate-y-1">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-neutral-500 text-sm">环境实验室</p>
+                                <h3 class="text-3xl font-bold mt-2 text-neutral-800">5</h3>
+                            </div>
+                            <div class="w-12 h-12 rounded-full bg-warning/10 flex items-center justify-center text-warning">
+                                <i class="fa fa-thermometer-half text-xl"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center text-sm">
+                            <span id="environmental-available" class="text-success flex items-center">
+                                <i class="fa fa-check-circle mr-1"></i> 5 台可用
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <!-- 我的当前预定 -->
+                    <div class="bg-white rounded-xl shadow-card p-6 hover:shadow-card-hover transition-custom transform hover:-translate-y-1">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-neutral-500 text-sm">我的当前预定</p>
+                                <h3 id="my-current-bookings" class="text-3xl font-bold mt-2 text-neutral-800">0</h3>
+                            </div>
+                            <div class="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                                <i class="fa fa-calendar-check-o text-xl"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center text-sm">
+                            <a href="#my-bookings" class="text-primary hover:underline flex items-center">
+                                <span>查看全部</span>
+                                <i class="fa fa-chevron-right ml-1 text-xs"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- 设备使用统计 -->
+                    <div class="bg-white rounded-xl shadow-card p-6 lg:col-span-2">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="font-semibold text-lg">设备使用统计</h3>
+                            <div class="flex space-x-2">
+                                <button class="text-sm px-3 py-1 rounded-full bg-primary/10 text-primary">本周</button>
+                                <button class="text-sm px-3 py-1 rounded-full bg-neutral-100 text-neutral-600 hover:bg-neutral-200 transition-custom">本月</button>
+                                <button class="text-sm px-3 py-1 rounded-full bg-neutral-100 text-neutral-600 hover:bg-neutral-200 transition-custom">全年</button>
+                            </div>
+                        </div>
+                        <div class="h-64">
+                            <canvas id="usage-chart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <!-- 即将开始的预定 -->
+                    <div class="bg-white rounded-xl shadow-card p-6">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="font-semibold text-lg">即将开始的预定</h3>
+                            <a href="#my-bookings" class="text-sm text-primary hover:underline">查看全部</a>
+                        </div>
+                        <div id="upcoming-bookings" class="space-y-4 max-h-64 overflow-y-auto scrollbar-hide">
+                            <div class="text-center text-neutral-500 py-8">
+                                <i class="fa fa-calendar-o text-3xl mb-3 text-neutral-300"></i>
+                                <p>暂无即将开始的预定</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 实验室和设备 -->
+        <section id="laboratories" class="py-10 px-4 bg-white">
+            <div class="container mx-auto">
+                <div class="mb-8">
+                    <h2 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold text-neutral-800">实验室设备</h2>
+                    <p class="text-neutral-500 mt-1">浏览和预定实验室设备</p>
+                </div>
+                
+                <!-- 实验室选项卡 -->
+                <div class="mb-8 border-b border-neutral-200">
+                    <div class="flex space-x-8">
+                        <button class="lab-tab py-4 border-b-2 border-primary text-primary font-medium" data-lab="reliability">
+                            可靠性实验室
+                        </button>
+                        <button class="lab-tab py-4 border-b-2 border-transparent text-neutral-500 hover:text-neutral-800 font-medium" data-lab="environmental">
+                            环境实验室
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 设备筛选和搜索 -->
+                <div class="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button class="filter-btn px-4 py-2 rounded-lg bg-primary text-white text-sm" data-filter="all">
+                            全部设备
+                        </button>
+                        <button class="filter-btn px-4 py-2 rounded-lg bg-neutral-100 text-neutral-700 text-sm hover:bg-neutral-200 transition-custom" data-filter="available">
+                            可预定
+                        </button>
+                        <button class="filter-btn px-4 py-2 rounded-lg bg-neutral-100 text-neutral-700 text-sm hover:bg-neutral-200 transition-custom" data-filter="booked">
+                            已预定
+                        </button>
+                    </div>
+                    
+                    <div class="relative w-full md:w-64">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
+                            <i class="fa fa-search"></i>
+                        </span>
+                        <input type="text" id="equipment-search" placeholder="搜索设备..." class="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-custom">
+                    </div>
+                </div>
+                
+                <!-- 可靠性实验室设备 -->
+                <div id="reliability-lab" class="lab-content">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                        <!-- 设备卡片将通过JS动态生成 -->
+                    </div>
+                </div>
+                
+                <!-- 环境实验室设备 -->
+                <div id="environmental-lab" class="lab-content hidden">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                        <!-- 设备卡片将通过JS动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 我的预定 -->
+        <section id="my-bookings" class="py-10 px-4">
+            <div class="container mx-auto">
+                <div class="mb-8">
+                    <h2 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold text-neutral-800">我的预定</h2>
+                    <p class="text-neutral-500 mt-1">管理您的设备预定</p>
+                </div>
+                
+                <div class="bg-white rounded-xl shadow-card overflow-hidden">
+                    <div class="p-6 border-b border-neutral-200">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <h3 class="font-semibold text-lg">我的设备预定</h3>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button class="booking-filter-btn px-4 py-2 rounded-lg bg-primary text-white text-sm" data-filter="all">
+                                    全部
+                                </button>
+                                <button class="booking-filter-btn px-4 py-2 rounded-lg bg-neutral-100 text-neutral-700 text-sm hover:bg-neutral-200 transition-custom" data-filter="upcoming">
+                                    即将开始
+                                </button>
+                                <button class="booking-filter-btn px-4 py-2 rounded-lg bg-neutral-100 text-neutral-700 text-sm hover:bg-neutral-200 transition-custom" data-filter="current">
+                                    进行中
+                                </button>
+                                <button class="booking-filter-btn px-4 py-2 rounded-lg bg-neutral-100 text-neutral-700 text-sm hover:bg-neutral-200 transition-custom" data-filter="past">
+                                    已完成
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-neutral-200">
+                            <thead class="bg-neutral-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">实验室</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">设备</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">开始时间</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">结束时间</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">状态</th>
+                                    <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-neutral-500 uppercase tracking-wider">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="my-bookings-table" class="bg-white divide-y divide-neutral-200">
+                                <tr>
+                                    <td colspan="6" class="px-6 py-12 text-center text-neutral-500">
+                                        <i class="fa fa-calendar-o text-3xl mb-3 text-neutral-300"></i>
+                                        <p>您暂无设备预定记录</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 使用记录 -->
+        <section id="history" class="py-10 px-4 bg-white">
+            <div class="container mx-auto">
+                <div class="mb-8">
+                    <h2 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold text-neutral-800">使用记录</h2>
+                    <p class="text-neutral-500 mt-1">查看所有设备的使用历史记录</p>
+                </div>
+                
+                <div class="bg-white rounded-xl shadow-card overflow-hidden">
+                    <div class="p-6 border-b border-neutral-200">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <h3 class="font-semibold text-lg">设备使用日志</h3>
+                            <div class="flex flex-wrap items-center gap-4">
+                                <div class="relative w-full md:w-64">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
+                                        <i class="fa fa-search"></i>
+                                    </span>
+                                    <input type="text" id="history-search" placeholder="搜索记录..." class="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-custom">
+                                </div>
+                                
+                                <select id="history-lab-filter" class="px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-custom bg-white">
+                                    <option value="all">所有实验室</option>
+                                    <option value="reliability">可靠性实验室</option>
+                                    <option value="environmental">环境实验室</option>
+                                </select>
+                                
+                                <!-- 新增：导出Excel按钮 -->
+                                <button id="export-excel-btn" class="px-4 py-2 bg-success text-white rounded-lg hover:bg-success/90 transition-custom flex items-center">
+                                    <i class="fa fa-download mr-2"></i>导出Excel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-neutral-200">
+                            <thead class="bg-neutral-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">实验室</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">设备</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">使用人</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">开始时间</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">结束时间</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">管理员</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-table" class="bg-white divide-y divide-neutral-200">
+                                <!-- 记录将通过JS动态生成 -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="px-6 py-4 border-t border-neutral-200 flex items-center justify-between">
+                        <div class="text-sm text-neutral-500">
+                            显示 <span id="history-showing">0</span> 条，共 <span id="history-total">0</span> 条记录
+                        </div>
+                        <div class="flex space-x-2">
+                            <button id="prev-page" class="px-3 py-1 border border-neutral-300 rounded text-neutral-600 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-custom" disabled>
+                                <i class="fa fa-chevron-left text-xs"></i> 上一页
+                            </button>
+                            <button id="next-page" class="px-3 py-1 border border-neutral-300 rounded text-neutral-600 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-custom" disabled>
+                                下一页 <i class="fa fa-chevron-right text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 管理员面板 -->
+        <section id="admin-panel" class="py-10 px-4 hidden">
+            <div class="container mx-auto">
+                <div class="mb-8">
+                    <h2 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold text-neutral-800">管理员面板</h2>
+                    <p class="text-neutral-500 mt-1">管理用户、设备和预定记录</p>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                    <div class="bg-white rounded-xl shadow-card p-6">
+                        <h3 class="font-semibold text-lg mb-4">用户管理</h3>
+                        <p class="text-neutral-500 text-sm mb-4">管理系统用户，分配角色和权限</p>
+                        <button id="manage-users-btn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-custom text-sm">
+                            <i class="fa fa-users mr-2"></i>管理用户
+                        </button>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl shadow-card p-6">
+                        <h3 class="font-semibold text-lg mb-4">设备管理</h3>
+                        <p class="text-neutral-500 text-sm mb-4">添加、编辑或删除实验室设备</p>
+                        <button id="manage-equipment-btn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-custom text-sm">
+                            <i class="fa fa-cogs mr-2"></i>管理设备
+                        </button>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl shadow-card p-6">
+                        <h3 class="font-semibold text-lg mb-4">预定审批</h3>
+                        <p class="text-neutral-500 text-sm mb-4">查看和处理设备预定请求</p>
+                        <button id="manage-bookings-btn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-custom text-sm">
+                            <i class="fa fa-calendar mr-2"></i>管理预定
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-xl shadow-card p-6">
+                    <h3 class="font-semibold text-lg mb-6">系统统计</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="h-64">
+                            <canvas id="lab-usage-chart"></canvas>
+                        </div>
+                        <div class="h-64">
+                            <canvas id="user-activity-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+    
+    <!-- 预定设备模态框 -->
+    <div id="booking-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6 transform transition-all scale-95 opacity-0" id="booking-modal-content">
+            <div class="text-center mb-6">
+                <i class="fa fa-calendar-plus-o text-primary text-3xl mb-3"></i>
+                <h2 class="text-xl font-bold text-neutral-800">预定设备</h2>
+                <p id="booking-equipment-name" class="text-neutral-600 mt-1">设备名称</p>
+            </div>
+            
+            <form id="booking-form" class="space-y-4">
+                <input type="hidden" id="booking-equipment-id">
+                
+                <div>
+                    <label for="booking-start" class="block text-sm font-medium text-neutral-700 mb-1">开始时间</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
+                            <i class="fa fa-calendar"></i>
+                        </span>
+                        <input type="datetime-local" id="booking-start" class="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-custom" required>
+                    </div>
+                </div>
+                
+                <div>
+                    <label for="booking-end" class="block text-sm font-medium text-neutral-700 mb-1">结束时间</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
+                            <i class="fa fa-calendar"></i>
+                        </span>
+                        <input type="datetime-local" id="booking-end" class="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-custom" required>
+                    </div>
+                </div>
+                
+                <div>
+                    <label for="booking-purpose" class="block text-sm font-medium text-neutral-700 mb-1">使用目的</label>
+                    <textarea id="booking-purpose" rows="3" class="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-custom" placeholder="请输入使用设备的目的"></textarea>
+                </div>
+                
+                <div class="pt-2">
+                    <button type="submit" class="w-full bg-primary text-white py-3 rounded-lg font-medium hover:bg-primary/90 transition-custom flex items-center justify-center">
+                        <i class="fa fa-check mr-2"></i>确认预定
+                    </button>
+                </div>
+            </form>
+            
+            <button id="close-booking-modal" class="absolute top-4 right-4 text-neutral-500 hover:text-neutral-800 transition-custom">
+                <i class="fa fa-times"></i>
+            </button>
+        </div>
+    </div>
+    
+    <!-- 页脚 -->
+    <footer class="bg-neutral-800 text-white py-8 px-4">
+        <div class="container mx-auto">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div>
+                    <div class="flex items-center space-x-2 mb-4">
+                        <i class="fa fa-flask text-primary text-2xl"></i>
+                        <h3 class="text-xl font-bold">实验室设备预定系统</h3>
+                    </div>
+                    <p class="text-neutral-400 text-sm">
+                        高效管理实验室设备资源，简化预定流程，提高设备利用率。
+                    </p>
+                </div>
+                
+                <div>
+                    <h4 class="text-lg font-semibold mb-4">快速链接</h4>
+                    <ul class="space-y-2 text-neutral-400">
+                        <li><a href="#dashboard" class="hover:text-primary transition-custom">仪表盘</a></li>
+                        <li><a href="#laboratories" class="hover:text-primary transition-custom">实验室设备</a></li>
+                        <li><a href="#my-bookings" class="hover:text-primary transition-custom">我的预定</a></li>
+                        <li><a href="#history" class="hover:text-primary transition-custom">使用记录</a></li>
+                    </ul>
+                </div>
+                
+                <div>
+                    <h4 class="text-lg font-semibold mb-4">联系我们</h4>
+                    <ul class="space-y-2 text-neutral-400">
+                        <li class="flex items-start">
+                            <i class="fa fa-envelope-o mt-1 mr-3 text-primary"></i>
+                            <span>support@labbooking.com</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fa fa-phone mt-1 mr-3 text-primary"></i>
+                            <span>010-12345678</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fa fa-map-marker mt-1 mr-3 text-primary"></i>
+                            <span>北京市海淀区科学园路88号</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="border-t border-neutral-700 mt-8 pt-6 text-center text-neutral-500 text-sm">
+                <p>&copy; 2023 实验室设备预定系统 版权所有</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 模拟数据 - 设备信息（可靠性实验室增加到19台）
+        const equipmentData = {
+            reliability: [
+                { id: 1, name: "振动测试仪", manager: "张工", status: "available" },
+                { id: 2, name: "冲击试验机", manager: "李工", status: "available" },
+                { id: 3, name: "疲劳试验机", manager: "王工", status: "available" },
+                { id: 4, name: "耐磨试验机", manager: "赵工", status: "available" },
+                { id: 5, name: "寿命测试仪", manager: "刘工", status: "available" },
+                { id: 6, name: "强度测试仪", manager: "陈工", status: "available" },
+                { id: 7, name: "可靠性综合测试台", manager: "杨工", status: "available" },
+                { id: 8, name: "环境应力筛选设备", manager: "黄工", status: "available" },
+                { id: 9, name: "机械冲击台", manager: "周工", status: "available" },
+                { id: 10, name: "加速寿命试验箱", manager: "吴工", status: "available" },
+                { id: 11, name: "高低温冲击试验箱", manager: "郑工", status: "available" },
+                { id: 12, name: "振动冲击复合试验机", manager: "孙工", status: "available" },
+                { id: 13, name: "恒定加速度试验机", manager: "胡工", status: "available" },
+                { id: 14, name: "跌落试验机", manager: "朱工", status: "available" },
+                { id: 15, name: "按键寿命试验机", manager: "马工", status: "available" },
+                { id: 16, name: "弯折试验机", manager: "郭工", status: "available" },
+                { id: 17, name: "插拔力试验机", manager: "林工", status: "available" },
+                { id: 18, name: "耐摩擦试验机", manager: "何工", status: "available" },
+                { id: 19, name: "振动噪声测试系统", manager: "高工", status: "available" }
+            ],
+            environmental: [
+                { id: 20, name: "高低温试验箱", manager: "郑工", status: "available" },
+                { id: 21, name: "湿热试验箱", manager: "孙工", status: "available" },
+                { id: 22, name: "盐雾腐蚀试验箱", manager: "胡工", status: "available" },
+                { id: 23, name: "砂尘试验箱", manager: "朱工", status: "available" },
+                { id: 24, name: "淋雨试验设备", manager: "马工", status: "available" }
+            ]
+        };
+        
+        // 模拟数据 - 预定记录
+        let bookings = [];
+        
+        // 当前登录用户
+        let currentUser = null;
+        
+        // DOM 元素加载完成后执行
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化页面
+            initPage();
+            
+            // 初始化图表
+            initCharts();
+            
+            // 加载设备列表
+            loadEquipment();
+            
+            // 加载历史记录
+            loadHistory();
+            
+            // 事件监听
+            setupEventListeners();
+        });
+        
+        // 初始化页面
+        function initPage() {
+            // 检查本地存储中的用户信息
+            const savedUser = localStorage.getItem('currentUser');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                updateUserInterface();
+            } else {
+                // 显示登录按钮
+                document.getElementById('login-btn').classList.remove('hidden');
+            }
+            
+            // 设置导航栏滚动效果
+            window.addEventListener('scroll', function() {
+                const navbar = document.getElementById('navbar');
+                if (window.scrollY > 10) {
+                    navbar.classList.add('py-2', 'shadow');
+                    navbar.classList.remove('py-3');
+                } else {
+                    navbar.classList.add('py-3');
+                    navbar.classList.remove('py-2', 'shadow');
+                }
+            });
+            
+            // 移动端菜单切换
+            document.getElementById('mobile-menu-btn').addEventListener('click', function() {
+                const mobileMenu = document.getElementById('mobile-menu');
+                mobileMenu.classList.toggle('hidden');
+            });
+        }
+        
+        // 初始化图表
+        function initCharts() {
+            // 设备使用统计图表
+            const usageCtx = document.getElementById('usage-chart').getContext('2d');
+            new Chart(usageCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+                    datasets: [
+                        {
+                            label: '可靠性实验室',
+                            data: [8, 12, 10, 15, 7, 3, 1],
+                            backgroundColor: 'rgba(22, 93, 255, 0.6)',
+                            borderColor: 'rgba(22, 93, 255, 1)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: '环境实验室',
+                            data: [2, 3, 1, 4, 2, 0, 0],
+                            backgroundColor: 'rgba(250, 173, 20, 0.6)',
+                            borderColor: 'rgba(250, 173, 20, 1)',
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '使用次数'
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // 实验室使用统计图表（管理员面板）
+            const labUsageCtx = document.getElementById('lab-usage-chart').getContext('2d');
+            new Chart(labUsageCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['可靠性实验室', '环境实验室'],
+                    datasets: [{
+                        data: [78, 22],
+                        backgroundColor: [
+                            'rgba(22, 93, 255, 0.7)',
+                            'rgba(250, 173, 20, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(22, 93, 255, 1)',
+                            'rgba(250, 173, 20, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: '实验室使用占比'
+                        }
+                    }
+                }
+            });
+            
+            // 用户活动统计图表（管理员面板）
+            const userActivityCtx = document.getElementById('user-activity-chart').getContext('2d');
+            new Chart(userActivityCtx, {
+                type: 'line',
+                data: {
+                    labels: ['1月', '2月', '3月', '4月', '5月', '6月'],
+                    datasets: [{
+                        label: '预定次数',
+                        data: [12, 19, 15, 25, 22, 30],
+                        fill: false,
+                        borderColor: 'rgba(54, 207, 201, 1)',
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '预定次数'
+                            }
+                        }
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: '半年内设备预定趋势'
+                        }
+                    }
+                }
+            });
+        }
+        
+        // 加载设备列表
+        function loadEquipment() {
+            const reliabilityContainer = document.getElementById('reliability-lab').querySelector('div');
+            const environmentalContainer = document.getElementById('environmental-lab').querySelector('div');
+            
+            // 清空容器
+            reliabilityContainer.innerHTML = '';
+            environmentalContainer.innerHTML = '';
+            
+            // 添加可靠性实验室设备
+            equipmentData.reliability.forEach(equipment => {
+                reliabilityContainer.appendChild(createEquipmentCard(equipment, 'reliability'));
+            });
+            
+            // 添加环境实验室设备
+            equipmentData.environmental.forEach(equipment => {
+                environmentalContainer.appendChild(createEquipmentCard(equipment, 'environmental'));
+            });
+            
+            // 更新可用设备数量
+            updateAvailableEquipmentCount();
+        }
+        
+        // 创建设备卡片
+        function createEquipmentCard(equipment, labType) {
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-xl shadow-card overflow-hidden hover:shadow-card-hover transition-custom group';
+            card.dataset.id = equipment.id;
+            card.dataset.name = equipment.name;
+            card.dataset.lab = labType;
+            
+            // 设备状态样式
+            let statusClass = '';
+            let statusText = '';
+            
+            if (equipment.status === 'available') {
+                statusClass = 'bg-success/10 text-success';
+                statusText = '可预定';
+            } else {
+                statusClass = 'bg-neutral-100 text-neutral-500';
+                statusText = '已预定';
+            }
+            
+            card.innerHTML = `
+                <div class="h-40 bg-neutral-100 flex items-center justify-center overflow-hidden">
+                    <img src="https://picsum.photos/id/${equipment.id + 30}/400/300" alt="${equipment.name}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                </div>
+                <div class="p-5">
+                    <div class="flex justify-between items-start mb-3">
+                        <h3 class="font-semibold text-lg">${equipment.name}</h3>
+                        <span class="px-2 py-1 rounded-full text-xs font-medium ${statusClass}">${statusText}</span>
+                    </div>
+                    <p class="text-sm text-neutral-500 mb-2">设备编号: ${equipment.id}</p>
+                    <p class="text-sm text-neutral-500 mb-4">管理员: ${equipment.manager}</p>
+                    
+                    <div class="border-t border-neutral-100 pt-4">
+                        <button class="book-equipment-btn w-full py-2 rounded-lg border border-primary text-primary hover:bg-primary hover:text-white transition-custom text-sm font-medium ${equipment.status !== 'available' ? 'opacity-50 cursor-not-allowed' : ''}" 
+                                ${equipment.status !== 'available' ? 'disabled' : ''}
+                                data-id="${equipment.id}" 
+                                data-name="${equipment.name}"
+                                data-manager="${equipment.manager}"
+                                data-lab="${labType}">
+                            预定设备
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            return card;
+        }
+        
+        // 更新可用设备数量
+        function updateAvailableEquipmentCount() {
+            const reliabilityAvailable = equipmentData.reliability.filter(e => e.status === 'available').length;
+            const environmentalAvailable = equipmentData.environmental.filter(e => e.status === 'available').length;
+            
+            document.getElementById('reliability-available').innerHTML = `<i class="fa fa-check-circle mr-1"></i> ${reliabilityAvailable} 台可用`;
+            document.getElementById('environmental-available').innerHTML = `<i class="fa fa-check-circle mr-1"></i> ${environmentalAvailable} 台可用`;
+        }
+        
+        // 加载历史记录
+        function loadHistory() {
+            const historyTable = document.getElementById('history-table');
+            historyTable.innerHTML = '';
+            
+            // 按时间倒序排列
+            const sortedBookings = [...bookings].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
+            
+            if (sortedBookings.length === 0) {
+                historyTable.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-6 py-12 text-center text-neutral-500">
+                            <i class="fa fa-history text-3xl mb-3 text-neutral-300"></i>
+                            <p>暂无设备使用记录</p>
+                        </td>
+                    </tr>
+                `;
+                document.getElementById('history-showing').textContent = '0';
+                document.getElementById('history-total').textContent = '0';
+                return;
+            }
+            
+            // 只显示前10条记录
+            const displayBookings = sortedBookings.slice(0, 10);
+            
+            displayBookings.forEach(booking => {
+                const labName = booking.lab === 'reliability' ? '可靠性实验室' : '环境实验室';
+                
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-neutral-50 transition-custom';
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="text-sm font-medium text-neutral-900">${labName}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="text-sm text-neutral-900">${booking.equipmentName}</div>
+                        <div class="text-xs text-neutral-500">设备编号: ${booking.equipmentId}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="text-sm text-neutral-900">${booking.userName}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                        ${formatDateTime(booking.startTime)}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                        ${formatDateTime(booking.endTime)}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                        ${booking.manager}
+                    </td>
+                `;
+                
+                historyTable.appendChild(row);
+            });
+            
+            document.getElementById('history-showing').textContent = displayBookings.length;
+            document.getElementById('history-total').textContent = sortedBookings.length;
+        }
+        
+        // 导出Excel文件
+        function exportToExcel() {
+            // 按时间倒序排列所有记录
+            const sortedBookings = [...bookings].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
+            
+            if (sortedBookings.length === 0) {
+                showNotification('导出失败', '没有可导出的记录', 'error');
+                return;
+            }
+            
+            // 准备导出数据
+            const exportData = sortedBookings.map(booking => {
+                return {
+                    '实验室': booking.lab === 'reliability' ? '可靠性实验室' : '环境实验室',
+                    '设备名称': booking.equipmentName,
+                    '设备编号': booking.equipmentId,
+                    '使用人': booking.userName,
+                    '开始时间': formatDateTime(booking.startTime),
+                    '结束时间': formatDateTime(booking.endTime),
+                    '管理员': booking.manager,
+                    '使用目的': booking.purpose || '未填写'
+                };
+            });
+            
+            // 创建工作簿和工作表
+            const worksheet = XLSX.utils.json_to_sheet(exportData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, '设备使用记录');
+            
+            // 生成文件名（包含当前日期）
+            const today = new Date();
+            const fileName = `设备使用记录_${today.getFullYear()}${padZero(today.getMonth()+1)}${padZero(today.getDate())}.xlsx`;
+            
+            // 导出文件
+            XLSX.writeFile(workbook, fileName);
+            
+            // 显示成功通知
+            showNotification('导出成功', `已成功导出 ${sortedBookings.length} 条记录到Excel`, 'success');
+        }
+        
+        // 更新用户界面
+        function updateUserInterface() {
+            if (currentUser) {
+                // 隐藏登录按钮，显示用户信息
+                document.getElementById('login-btn').classList.add('hidden');
+                document.getElementById('user-menu').classList.remove('hidden');
+                document.getElementById('username-display').textContent = currentUser.name;
+                
+                // 如果是管理员，显示管理员面板
+                if (currentUser.role === 'admin') {
+                    document.getElementById('admin-panel').classList.remove('hidden');
+                }
+                
+                // 加载用户的预定
+                loadUserBookings();
+            } else {
+                // 显示登录按钮，隐藏用户信息
+                document.getElementById('login-btn').classList.remove('hidden');
+                document.getElementById('user-menu').classList.add('hidden');
+                document.getElementById('admin-panel').classList.add('hidden');
+                
+                // 清空用户预定
+                document.getElementById('my-bookings-table').innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-6 py-12 text-center text-neutral-500">
+                            <i class="fa fa-calendar-o text-3xl mb-3 text-neutral-300"></i>
+                            <p>请登录后查看您的预定记录</p>
+                        </td>
+                    </tr>
+                `;
+                document.getElementById('my-current-bookings').textContent = '0';
+                document.getElementById('upcoming-bookings').innerHTML = `
+                    <div class="text-center text-neutral-500 py-8">
+                        <i class="fa fa-calendar-o text-3xl mb-3 text-neutral-300"></i>
+                        <p>请登录后查看预定</p>
+                    </div>
+                `;
+            }
+        }
+        
+        // 加载用户的预定
+        function loadUserBookings() {
+            if (!currentUser) return;
+            
+            const userBookings = bookings.filter(booking => booking.userId === currentUser.id);
+            const myBookingsTable = document.getElementById('my-bookings-table');
+            const upcomingBookingsContainer = document.getElementById('upcoming-bookings');
+            
+            // 更新我的预定数量
+            document.getElementById('my-current-bookings').textContent = userBookings.length;
+            
+            // 清空表格
+            myBookingsTable.innerHTML = '';
+            upcomingBookingsContainer.innerHTML = '';
+            
+            if (userBookings.length === 0) {
+                myBookingsTable.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-6 py-12 text-center text-neutral-500">
+                            <i class="fa fa-calendar-o text-3xl mb-3 text-neutral-300"></i>
+                            <p>您暂无设备预定记录</p>
+                        </td>
+                    </tr>
+                `;
+                
+                upcomingBookingsContainer.innerHTML = `
+                    <div class="text-center text-neutral-500 py-8">
+                        <i class="fa fa-calendar-o text-3xl mb-3 text-neutral-300"></i>
+                        <p>暂无即将开始的预定</p>
+                    </div>
+                `;
+                
+                return;
+            }
+            
+            // 按开始时间排序
+            const sortedBookings = [...userBookings].sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+            
+            // 填充我的预定表格
+            sortedBookings.forEach(booking => {
+                const labName = booking.lab === 'reliability' ? '可靠性实验室' : '环境实验室';
+                const now = new Date();
+                const startTime = new Date(booking.startTime);
+                const endTime = new Date(booking.endTime);
+                
+                let statusClass = '';
+                let statusText = '';
+                
+                if (endTime < now) {
+                    statusClass = 'bg-neutral-100 text-neutral-600';
+                    statusText = '已完成';
+                } else if (startTime > now) {
+                    statusClass = 'bg-primary/10 text-primary';
+                    statusText = '即将开始';
+                } else {
+                    statusClass = 'bg-success/10 text-success';
+                    statusText = '进行中';
+                }
+                
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-neutral-50 transition-custom';
+                row.dataset.id = booking.id;
+                row.dataset.status = statusText.toLowerCase();
+                
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="text-sm font-medium text-neutral-900">${labName}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="text-sm text-neutral-900">${booking.equipmentName}</div>
+                        <div class="text-xs text-neutral-500">设备编号: ${booking.equipmentId}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                        ${formatDateTime(booking.startTime)}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                        ${formatDateTime(booking.endTime)}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${statusClass}">
+                            ${statusText}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        ${startTime > now ? `
+                            <button class="cancel-booking-btn text-danger hover:text-danger/80 transition-custom" data-id="${booking.id}">
+                                取消预定
+                            </button>
+                        ` : `
+                            <span class="text-neutral-400">无法操作</span>
+                        `}
+                    </td>
+                `;
+                
+                myBookingsTable.appendChild(row);
+            });
+            
+            // 填充即将开始的预定
+            const upcomingBookings = sortedBookings.filter(booking => new Date(booking.startTime) > new Date());
+            
+            if (upcomingBookings.length > 0) {
+                // 只显示前3个即将开始的预定
+                upcomingBookings.slice(0, 3).forEach(booking => {
+                    const labName = booking.lab === 'reliability' ? '可靠性实验室' : '环境实验室';
+                    
+                    const card = document.createElement('div');
+                    card.className = 'p-4 border border-neutral-200 rounded-lg hover:border-primary/30 transition-custom';
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start mb-2">
+                            <h4 class="font-medium text-neutral-800">${booking.equipmentName}</h4>
+                            <span class="text-xs px-2 py-0.5 bg-primary/10 text-primary rounded-full">${labName}</span>
+                        </div>
+                        <div class="text-sm text-neutral-500 space-y-1 mb-3">
+                            <p><i class="fa fa-calendar-o mr-1"></i> ${formatDate(booking.startTime)} - ${formatDate(booking.endTime)}</p>
+                            <p><i class="fa fa-clock-o mr-1"></i> ${formatTime(booking.startTime)} - ${formatTime(booking.endTime)}</p>
+                        </div>
+                        <button class="cancel-booking-btn text-sm text-danger hover:text-danger/80 transition-custom" data-id="${booking.id}">
+                            <i class="fa fa-times mr-1"></i>取消预定
+                        </button>
+                    `;
+                    
+                    upcomingBookingsContainer.appendChild(card);
+                });
+            } else {
+                upcomingBookingsContainer.innerHTML = `
+                    <div class="text-center text-neutral-500 py-8">
+                        <i class="fa fa-calendar-o text-3xl mb-3 text-neutral-300"></i>
+                        <p>暂无即将开始的预定</p>
+                    </div>
+                `;
+            }
+        }
+        
+        // 设置事件监听器
+        function setupEventListeners() {
+            // 实验室选项卡切换
+            document.querySelectorAll('.lab-tab').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    // 移除所有选项卡的活跃状态
+                    document.querySelectorAll('.lab-tab').forEach(t => {
+                        t.classList.remove('border-primary', 'text-primary');
+                        t.classList.add('border-transparent', 'text-neutral-500');
+                    });
+                    
+                    // 添加当前选项卡的活跃状态
+                    this.classList.remove('border-transparent', 'text-neutral-500');
+                    this.classList.add('border-primary', 'text-primary');
+                    
+                    // 隐藏所有实验室内容
+                    document.querySelectorAll('.lab-content').forEach(content => {
+                        content.classList.add('hidden');
+                    });
+                    
+                    // 显示当前实验室内容
+                    const lab = this.getAttribute('data-lab');
+                    document.getElementById(`${lab}-lab`).classList.remove('hidden');
+                });
+            });
+            
+            // 设备筛选
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    // 移除所有筛选按钮的活跃状态
+                    document.querySelectorAll('.filter-btn').forEach(b => {
+                        b.classList.remove('bg-primary', 'text-white');
+                        b.classList.add('bg-neutral-100', 'text-neutral-700');
+                    });
+                    
+                    // 添加当前筛选按钮的活跃状态
+                    this.classList.remove('bg-neutral-100', 'text-neutral-700');
+                    this.classList.add('bg-primary', 'text-white');
+                    
+                    const filter = this.getAttribute('data-filter');
+                    const activeLab = document.querySelector('.lab-tab.border-primary').getAttribute('data-lab');
+                    const equipmentCards = document.querySelectorAll(`#${activeLab}-lab .grid > div`);
+                    
+                    // 筛选设备
+                    equipmentCards.forEach(card => {
+                        if (filter === 'all' || card.querySelector('.book-equipment-btn').disabled === (filter === 'booked')) {
+                            card.classList.remove('hidden');
+                        } else {
+                            card.classList.add('hidden');
+                        }
+                    });
+                });
+            });
+            
+            // 设备搜索
+            document.getElementById('equipment-search').addEventListener('input', function() {
+                const searchTerm = this.value.toLowerCase();
+                const activeLab = document.querySelector('.lab-tab.border-primary').getAttribute('data-lab');
+                const equipmentCards = document.querySelectorAll(`#${activeLab}-lab .grid > div`);
+                
+                // 搜索设备
+                equipmentCards.forEach(card => {
+                    const name = card.dataset.name.toLowerCase();
+                    if (name.includes(searchTerm)) {
+                        card.classList.remove('hidden');
+                    } else {
+                        card.classList.add('hidden');
+                    }
+                });
+            });
+            
+            // 预定筛选
+            document.querySelectorAll('.booking-filter-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    // 移除所有筛选按钮的活跃状态
+                    document.querySelectorAll('.booking-filter-btn').forEach(b => {
+                        b.classList.remove('bg-primary', 'text-white');
+                        b.classList.add('bg-neutral-100', 'text-neutral-700');
+                    });
+                    
+                    // 添加当前筛选按钮的活跃状态
+                    this.classList.remove('bg-neutral-100', 'text-neutral-700');
+                    this.classList.add('bg-primary', 'text-white');
+                    
+                    const filter = this.getAttribute('data-filter');
+                    const bookingRows = document.querySelectorAll('#my-bookings-table tr');
+                    
+                    // 筛选预定
+                    // 筛选预定
+                    bookingRows.forEach(row => {
+                        if (filter === 'all' || row.dataset.status === filter) {
+                            row.classList.remove('hidden');
+                        } else {
+                            row.classList.add('hidden');
+                        }
+                    });
+                });
+            });
+            
+            // 历史记录搜索
+            document.getElementById('history-search').addEventListener('input', function() {
+                const searchTerm = this.value.toLowerCase();
+                const historyRows = document.querySelectorAll('#history-table tr');
+                
+                historyRows.forEach(row => {
+                    const text = row.textContent.toLowerCase();
+                    if (text.includes(searchTerm)) {
+                        row.classList.remove('hidden');
+                    } else {
+                        row.classList.add('hidden');
+                    }
+                });
+            });
+            
+            // 历史记录实验室筛选
+            document.getElementById('history-lab-filter').addEventListener('change', function() {
+                const filter = this.value;
+                const historyRows = document.querySelectorAll('#history-table tr');
+                
+                historyRows.forEach(row => {
+                    if (filter === 'all') {
+                        row.classList.remove('hidden');
+                    } else {
+                        const labName = filter === 'reliability' ? '可靠性实验室' : '环境实验室';
+                        if (row.textContent.includes(labName)) {
+                            row.classList.remove('hidden');
+                        } else {
+                            row.classList.add('hidden');
+                        }
+                    }
+                });
+            });
+            
+            // 导出Excel按钮点击事件
+            document.getElementById('export-excel-btn').addEventListener('click', exportToExcel);
+            
+            // 登录按钮点击
+            document.getElementById('login-btn').addEventListener('click', function() {
+                openLoginModal();
+            });
+            
+            // 关闭登录模态框
+            document.getElementById('close-login-modal').addEventListener('click', function() {
+                closeLoginModal();
+            });
+            
+            // 点击模态框外部关闭
+            document.getElementById('login-modal').addEventListener('click', function(e) {
+                if (e.target === this) {
+                    closeLoginModal();
+                }
+            });
+            
+            // 密码显示切换
+            document.getElementById('toggle-password').addEventListener('click', function() {
+                const passwordInput = document.getElementById('login-password');
+                const icon = this.querySelector('i');
+                
+                if (passwordInput.type === 'password') {
+                    passwordInput.type = 'text';
+                    icon.classList.remove('fa-eye-slash');
+                    icon.classList.add('fa-eye');
+                } else {
+                    passwordInput.type = 'password';
+                    icon.classList.remove('fa-eye');
+                    icon.classList.add('fa-eye-slash');
+                }
+            });
+            
+            // 登录表单提交
+            document.getElementById('login-form').addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const email = document.getElementById('login-email').value;
+                const password = document.getElementById('login-password').value;
+                
+                // 模拟登录验证
+                if (email && password) {
+                    // 模拟用户数据
+                    let user;
+                    if (email === 'admin@example.com') {
+                        user = {
+                            id: 1,
+                            name: '管理员',
+                            email: email,
+                            role: 'admin'
+                        };
+                    } else {
+                        user = {
+                            id: 2,
+                            name: '员工',
+                            email: email,
+                            role: 'user'
+                        };
+                    }
+                    
+                    // 保存用户信息
+                    currentUser = user;
+                    localStorage.setItem('currentUser', JSON.stringify(user));
+                    
+                    // 关闭登录模态框
+                    closeLoginModal();
+                    
+                    // 重置表单
+                    this.reset();
+                    
+                    // 更新用户界面
+                    updateUserInterface();
+                    
+                    // 显示通知
+                    showNotification('登录成功', '欢迎回来，' + user.name, 'success');
+                } else {
+                    showNotification('登录失败', '请输入邮箱和密码', 'error');
+                }
+            });
+            
+            // 退出登录
+            document.getElementById('logout-btn').addEventListener('click', function() {
+                // 清除用户信息
+                currentUser = null;
+                localStorage.removeItem('currentUser');
+                
+                // 更新用户界面
+                updateUserInterface();
+                
+                // 显示通知
+                showNotification('已退出登录', '您已成功退出系统', 'info');
+            });
+            
+            // 预定设备按钮点击
+            document.addEventListener('click', function(e) {
+                if (e.target.classList.contains('book-equipment-btn') || e.target.closest('.book-equipment-btn')) {
+                    const btn = e.target.closest('.book-equipment-btn');
+                    
+                    // 检查是否登录
+                    if (!currentUser) {
+                        showNotification('请先登录', '登录后才能预定设备', 'warning');
+                        setTimeout(openLoginModal, 1000);
+                        return;
+                    }
+                    
+                    // 获取设备信息
+                    const equipmentId = btn.getAttribute('data-id');
+                    const equipmentName = btn.getAttribute('data-name');
+                    const manager = btn.getAttribute('data-manager');
+                    const lab = btn.getAttribute('data-lab');
+                    
+                    // 填充预定表单
+                    document.getElementById('booking-equipment-id').value = equipmentId;
+                    document.getElementById('booking-equipment-name').textContent = equipmentName;
+                    
+                    // 设置默认时间（当前时间+1小时 到 当前时间+2小时）
+                    const now = new Date();
+                    const start = new Date(now.getTime() + 60 * 60 * 1000); // 1小时后
+                    const end = new Date(now.getTime() + 2 * 60 * 60 * 1000); // 2小时后
+                    
+                    document.getElementById('booking-start').value = formatDateTimeInput(start);
+                    document.getElementById('booking-end').value = formatDateTimeInput(end);
+                    
+                    // 打开预定模态框
+                    openBookingModal();
+                }
+            });
+            
+            // 关闭预定模态框
+            document.getElementById('close-booking-modal').addEventListener('click', function() {
+                closeBookingModal();
+            });
+            
+            // 点击模态框外部关闭
+            document.getElementById('booking-modal').addEventListener('click', function(e) {
+                if (e.target === this) {
+                    closeBookingModal();
+                }
+            });
+            
+            // 预定表单提交
+            document.getElementById('booking-form').addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const equipmentId = document.getElementById('booking-equipment-id').value;
+                const startTime = document.getElementById('booking-start').value;
+                const endTime = document.getElementById('booking-end').value;
+                const purpose = document.getElementById('booking-purpose').value;
+                
+                // 验证时间
+                if (new Date(startTime) >= new Date(endTime)) {
+                    showNotification('时间错误', '结束时间必须晚于开始时间', 'error');
+                    return;
+                }
+                
+                if (new Date(startTime) < new Date()) {
+                    showNotification('时间错误', '开始时间不能早于当前时间', 'error');
+                    return;
+                }
+                
+                // 查找设备信息
+                let equipment, lab;
+                for (const labType in equipmentData) {
+                    const eq = equipmentData[labType].find(e => e.id == equipmentId);
+                    if (eq) {
+                        equipment = eq;
+                        lab = labType;
+                        break;
+                    }
+                }
+                
+                if (!equipment) {
+                    showNotification('错误', '未找到设备信息', 'error');
+                    return;
+                }
+                
+                // 检查时间冲突
+                const hasConflict = checkBookingConflict(equipmentId, startTime, endTime);
+                if (hasConflict) {
+                    showNotification('时间冲突', '该设备在所选时间段已被预定', 'error');
+                    return;
+                }
+                
+                // 创建新预定
+                const newBooking = {
+                    id: Date.now(), // 使用时间戳作为唯一ID
+                    equipmentId: equipmentId,
+                    equipmentName: equipment.name,
+                    lab: lab,
+                    startTime: startTime,
+                    endTime: endTime,
+                    purpose: purpose,
+                    userId: currentUser.id,
+                    userName: currentUser.name,
+                    manager: equipment.manager,
+                    createdAt: new Date().toISOString()
+                };
+                
+                // 添加到预定列表
+                bookings.push(newBooking);
+                
+                // 更新设备状态
+                equipment.status = 'booked';
+                loadEquipment();
+                
+                // 关闭预定模态框
+                closeBookingModal();
+                
+                // 重置表单
+                this.reset();
+                
+                // 更新用户预定
+                loadUserBookings();
+                
+                // 更新历史记录
+                loadHistory();
+                
+                // 模拟发送邮件
+                sendBookingEmail(newBooking);
+                
+                // 显示通知
+                showNotification('预定成功', '设备已成功预定，确认邮件已发送', 'success');
+            });
+            
+            // 取消预定
+            document.addEventListener('click', function(e) {
+                if (e.target.classList.contains('cancel-booking-btn') || e.target.closest('.cancel-booking-btn')) {
+                    const btn = e.target.closest('.cancel-booking-btn');
+                    const bookingId = btn.getAttribute('data-id');
+                    
+                    if (confirm('确定要取消这个预定吗？')) {
+                        // 查找预定
+                        const bookingIndex = bookings.findIndex(b => b.id == bookingId);
+                        if (bookingIndex !== -1) {
+                            const booking = bookings[bookingIndex];
+                            
+                            // 从预定列表中移除
+                            bookings.splice(bookingIndex, 1);
+                            
+                            // 检查设备是否还有其他预定
+                            const equipmentBookings = bookings.filter(b => b.equipmentId == booking.equipmentId);
+                            if (equipmentBookings.length === 0) {
+                                // 如果没有其他预定，更新设备状态为可用
+                                let equipment;
+                                for (const labType in equipmentData) {
+                                    const eq = equipmentData[labType].find(e => e.id == booking.equipmentId);
+                                    if (eq) {
+                                        equipment = eq;
+                                        break;
+                                    }
+                                }
+                                
+                                if (equipment) {
+                                    equipment.status = 'available';
+                                    loadEquipment();
+                                }
+                            }
+                            
+                            // 更新用户预定
+                            loadUserBookings();
+                            
+                            // 更新历史记录
+                            loadHistory();
+                            
+                            // 显示通知
+                            showNotification('已取消预定', '您的设备预定已成功取消', 'info');
+                        }
+                    }
+                }
+            });
+            
+            // 关闭通知
+            document.getElementById('close-notification').addEventListener('click', function() {
+                hideNotification();
+            });
+        }
+        
+        // 检查预定时间冲突
+        function checkBookingConflict(equipmentId, startTime, endTime) {
+            const newStart = new Date(startTime);
+            const newEnd = new Date(endTime);
+            
+            // 检查是否与现有预定冲突
+            for (const booking of bookings) {
+                if (booking.equipmentId == equipmentId) {
+                    const existingStart = new Date(booking.startTime);
+                    const existingEnd = new Date(booking.endTime);
+                    
+                    // 时间重叠检查
+                    if (newStart < existingEnd && newEnd > existingStart) {
+                        return true; // 有冲突
+                    }
+                }
+            }
+            
+            return false; // 无冲突
+        }
+        
+        // 打开登录模态框
+        function openLoginModal() {
+            const modal = document.getElementById('login-modal');
+            const content = document.getElementById('login-modal-content');
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            // 触发动画
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+        
+        // 关闭登录模态框
+        function closeLoginModal() {
+            const modal = document.getElementById('login-modal');
+            const content = document.getElementById('login-modal-content');
+            
+            // 触发动画
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            
+            setTimeout(() => {
+                modal.classList.remove('flex');
+                modal.classList.add('hidden');
+            }, 300);
+        }
+        
+        // 打开预定模态框
+        function openBookingModal() {
+            const modal = document.getElementById('booking-modal');
+            const content = document.getElementById('booking-modal-content');
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            // 触发动画
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+        
+        // 关闭预定模态框
+        function closeBookingModal() {
+            const modal = document.getElementById('booking-modal');
+            const content = document.getElementById('booking-modal-content');
+            
+            // 触发动画
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            
+            setTimeout(() => {
+                modal.classList.remove('flex');
+                modal.classList.add('hidden');
+            }, 300);
+        }
+        
+        // 显示通知
+        function showNotification(title, message, type = 'info') {
+            const notification = document.getElementById('notification');
+            const titleElement = document.getElementById('notification-title');
+            const messageElement = document.getElementById('notification-message');
+            const iconElement = document.getElementById('notification-icon').querySelector('i');
+            
+            // 设置通知内容
+            titleElement.textContent = title;
+            messageElement.textContent = message;
+            
+            // 设置通知图标和颜色
+            iconElement.className = '';
+            switch (type) {
+                case 'success':
+                    iconElement.className = 'fa fa-check-circle text-success';
+                    break;
+                case 'error':
+                    iconElement.className = 'fa fa-times-circle text-danger';
+                    break;
+                case 'warning':
+                    iconElement.className = 'fa fa-exclamation-triangle text-warning';
+                    break;
+                case 'info':
+                default:
+                    iconElement.className = 'fa fa-info-circle text-primary';
+                    break;
+            }
+            
+            // 显示通知
+            notification.classList.remove('translate-x-full');
+            
+            // 3秒后自动隐藏
+            setTimeout(hideNotification, 3000);
+        }
+        
+        // 隐藏通知
+        function hideNotification() {
+            const notification = document.getElementById('notification');
+            notification.classList.add('translate-x-full');
+        }
+        
+        // 模拟发送预定确认邮件
+        function sendBookingEmail(booking) {
+            console.log('发送邮件到:', currentUser.email);
+            console.log('邮件内容:');
+            console.log(`设备预定确认: ${booking.equipmentName}`);
+            console.log(`预定时间: ${formatDateTime(booking.startTime)} 至 ${formatDateTime(booking.endTime)}`);
+            console.log(`使用目的: ${booking.purpose}`);
+            console.log(`管理员: ${booking.manager}`);
+        }
+        
+        // 格式化日期时间（显示用）
+        function formatDateTime(dateString) {
+            const date = new Date(dateString);
+            return `${date.getFullYear()}-${padZero(date.getMonth() + 1)}-${padZero(date.getDate())} ${padZero(date.getHours())}:${padZero(date.getMinutes())}`;
+        }
+        
+        // 格式化日期（显示用）
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return `${date.getFullYear()}-${padZero(date.getMonth() + 1)}-${padZero(date.getDate())}`;
+        }
+        
+        // 格式化时间（显示用）
+        function formatTime(dateString) {
+            const date = new Date(dateString);
+            return `${padZero(date.getHours())}:${padZero(date.getMinutes())}`;
+        }
+        
+        // 格式化日期时间（输入框用）
+        function formatDateTimeInput(date) {
+            return `${date.getFullYear()}-${padZero(date.getMonth() + 1)}-${padZero(date.getDate())}T${padZero(date.getHours())}:${padZero(date.getMinutes())}`;
+        }
+        
+        // 补零函数
+        function padZero(num) {
+            return num < 10 ? '0' + num : num;
+        }
+    </script>
+</body>
+</html>
